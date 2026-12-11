@@ -1,5 +1,7 @@
 # reims-mac-tools
 
+> 交接文档见 [HANDOFF.md](HANDOFF.md)：架构、数据流、已验证项、卡点定位与下一步。
+
 一台 Linux 机器上跑 macOS 虚拟机（reims-vgpu / `reims-ctl`）时，宿主侧和客户机侧
 的配套工具。**未完成，状态见下。**
 
