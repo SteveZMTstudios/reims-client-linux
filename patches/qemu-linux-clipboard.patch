@@ -1,0 +1,31 @@
+diff --git a/qapi/qom.json b/qapi/qom.json
+index d028831..29ef9f5 100644
+--- a/qapi/qom.json
++++ b/qapi/qom.json
+@@ -1276,6 +1276,8 @@
+       'if': 'CONFIG_LINUX' },
+     'iommufd',
+     'iothread',
++    { 'name': 'linux-clipboard',
++      'if': 'CONFIG_LINUX' },
+     'main-loop',
+     { 'name': 'memory-backend-epc',
+       'if': 'CONFIG_LINUX' },
+diff --git a/ui/meson.build b/ui/meson.build
+index 2efb5d4..f9b345e 100644
+--- a/ui/meson.build
++++ b/ui/meson.build
+@@ -76,6 +76,13 @@ endif
+ 
+ if host_os == 'linux'
+   system_ss.add(files('input-linux.c', 'udmabuf.c'))
++  # The host clipboard peer, beside win32-clipboard.c on Windows: it bridges
++  # QEMU's clipboard to the Wayland session's, over wl_data_device.
++  wayland_clip = dependency('wayland-client', required: false)
++  if wayland_clip.found()
++    system_ss.add(files('linux-clipboard.c'))
++    system_ss.add(wayland_clip)
++  endif
+ endif
+ system_ss.add(when: cocoa, if_true: files('cocoa.m'))
+ 
