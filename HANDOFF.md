@@ -28,14 +28,6 @@ QEMU   vendor/qemu (steelbrain/qemu-reims-vgpu) · 11.1.90
 客户机 spice-vdagent 0.22.1-2（universal 二进制，来自 utmapp/vd_agent 发布）
 ```
 
-宿主限制（会影响所有方案选择）：
-
-- 本会话的 shell 带 `NoNewPrivs=1`，`pkexec` 的 setuid 位被忽略，**无法提权**；
-  需要 root 的操作只能由用户在真实终端执行
-- 每条 shell 命令都会被容器运行时包一层，产生 `crun/podman` 的 SELinux AVC 告警，
-  与本文功能无关
-- GTK3/GTK4 在此会话中**剪贴板不可用**（详见第 7 节），不要再用
-
 ---
 
 ## 3. 架构
@@ -214,25 +206,31 @@ macOS 的粘贴板可能同时持有旧图像与我们的文本；应用粘贴�
 
 验证方法：客户机执行 `osascript -e 'clipboard info'`。
 
-### 6.4 为什么卡住
+### 6.4 还缺的信息
 
-唯一能区分 A/B 的信息在客户机里，而获取它的两条路都被外部条件挡住了：
+区分 A/B 只需客户机粘贴板的类型列表：
 
-1. 共享文件夹在客户机里断连后需要重新挂载（需要用户操作），当时脚本已放好但无法送达
-2. QMP 注入按键可以拿到，但用户明确禁止向客户机注入输入
+```sh
+ssh <user>@127.0.0.1 -p 2222 'osascript -e "clipboard info"'
+# 或客户机 Terminal 里直接跑
+osascript -e "clipboard info"
+```
 
-所以停在"需要客户机粘贴板状态"这一步，而不是代码写不下去。
+期望看到两种之一：
+
+- 只有 `«class PNGf»` / `public.png` → A，GRAB 声明错了
+- 同时有 `«class PNGf»`（长度为 0）与 `public.utf8-plain-text` → B，客户机残留
 
 ### 6.5 建议的下一步
 
 按优先级：
 
-1. **先拿 `clipboard info`。** 有它，A/B 二选一，5 分钟内能定位。
+1. **先拿 `clipboard info`**（命令见 6.4）。有它，A/B 二选一。
 2. 若是 A：改 `ui/vdagent.c`，GRAB 只带 `QemuClipboardInfo` 中
    `available && data` 的类型；或让 `linux-clipboard.c` 在 offer 里只声明实际持有的单一类型
    （当前已如此，需确认 QEMU 侧没有补齐其他类型）。
 3. 若是 B：在客户机侧 agent 收到 GRAB 后先 `clearContents` 再写入；
-   这需要客户机侧代码（spice-vdagent 是第三方二进制），替代方案是自己实现
+   需要改客户机侧（spice-vdagent 为第三方二进制）；替代方案是自己实现
    VD_AGENT 客户端，见第 8 节。
 4. **兜底方案（不依赖 QEMU 协议）**：让 `reims-clipd` 直接对
    `/dev/tty.com.redhat.spice.0` 讲 VD_AGENT，绕过 `qemu-vdagent` 和 host peer。
