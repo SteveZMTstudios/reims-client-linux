@@ -1,31 +1,14 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=macOS Sequoia
-Name[zh_CN]=macOS Sequoia
-GenericName=Virtual Machine
-Comment=Start the macOS 15.8.3 VM (reims-vgpu)
-Comment[zh_CN]=启动 macOS 15.8.3 虚拟机（reims-vgpu）
-Exec=/home/steve/.local/bin/reims-mac start
-Icon=/home/steve/.local/share/icons/reims-macos.svg
+Name=Reims macOS Console
+Name[zh_CN]=Reims macOS 虚拟机控制台
+GenericName=Virtual Machine Console
+Comment=Manage macOS VMs, Host Bridge clipboard, and Guest Tools (reims-vgpu)
+Comment[zh_CN]=管理 macOS 虚拟机、宿客剪贴板与共享目录（reims-vgpu）
+Exec=reims-console
+Icon=reims-macos
 Terminal=false
-StartupNotify=false
+StartupNotify=true
 Categories=System;Emulator;
-Keywords=macos;reims;vm;virtual;
-Actions=recovery;recovery-windowed;settings;
-
-[Desktop Action recovery]
-Name=启动到恢复模式
-Name[en]=Boot to Recovery
-Exec=/home/steve/.local/bin/reims-mac recovery
-
-[Desktop Action recovery-windowed]
-Name=窗口化启动到恢复模式
-Name[en]=Boot to Recovery in a Window
-Exec=/home/steve/.local/bin/reims-mac recovery-windowed
-
-[Desktop Action settings]
-Name=虚拟机设置
-Name[en]=Virtual Machine Settings
-Exec=/home/steve/.local/bin/reims-mac settings
-
+Keywords=macos;reims;vm;virtual;console;
