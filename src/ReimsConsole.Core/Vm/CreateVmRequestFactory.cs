@@ -10,7 +10,8 @@ public sealed record VmSourceSelection(
     string? PickedFilePath = null,
     string? PickedOpenCorePath = null,
     string? CatalogLocalPath = null,
-    string? CatalogVersionOrSlug = null);
+    string? CatalogVersionOrSlug = null,
+    string? IpswPath = null);
 
 public static class CreateVmRequestFactory
 {
@@ -37,6 +38,9 @@ public static class CreateVmRequestFactory
                            !string.IsNullOrWhiteSpace(selection.PickedOpenCorePath)
                 ? selection.PickedOpenCorePath
                 : null,
+            IpswPath = selection.Kind == VmCreateSourceKind.Ipsw
+                ? (string.IsNullOrWhiteSpace(selection.IpswPath) ? "latest" : selection.IpswPath)
+                : null,
         };
     }
 
@@ -57,7 +61,9 @@ public static class CreateVmRequestFactory
         request.Memory = memory;
         request.DiskSize = diskSize;
         request.DiskMode = diskMode;
-        request.PrevLang = selection.Kind == VmCreateSourceKind.ImportDisk ? null : prevLang;
+        request.PrevLang = selection.Kind is VmCreateSourceKind.ImportDisk or VmCreateSourceKind.Ipsw
+            ? null
+            : prevLang;
         request.NetworkEnabled = networkEnabled;
         return request;
     }

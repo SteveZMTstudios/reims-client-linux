@@ -1,69 +1,140 @@
-# reims-client-linux (`reims-console`)
+# reims-console（reims-client-linux）
 
-面向主流 Linux 桌面（GNOME / KDE / wlroots Wayland + X11）的 macOS 虚拟机控制台与 Guest Tools 互通套件（基于 **C# / .NET 10 + GTK4 / `libadwaita`**），搭配 **原版 `reims-vgpu` / `reims-ctl`** 使用（零上游补丁）。
+[![CI](https://github.com/SteveZMTstudios/reims-client-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/SteveZMTstudios/reims-client-linux/actions/workflows/ci.yml)
+[![Release](https://github.com/SteveZMTstudios/reims-client-linux/actions/workflows/release.yml/badge.svg)](https://github.com/SteveZMTstudios/reims-client-linux/actions/workflows/release.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
+reims-console 是 Linux 桌面上的 macOS 虚拟机管理程序，配合原版 `reims-vgpu` 和 `reims-ctl` 使用。你可以在图形界面中创建和管理虚拟机、安装 macOS、查看日志、同步剪贴板以及共享文件夹，不需要手动输入命令。
 
+支持两种主机架构：
 
-## 核心特性
+- `linux-x64`：默认创建 x86-64 macOS 虚拟机，使用安装器镜像。也可以模拟运行 arm64 macOS，但速度较慢。
+- `linux-arm64`：使用 IPSW 恢复镜像创建 arm64 macOS 虚拟机，通过 KVM 原生运行。
 
-- **全生命周期桌面管理**：
-  - **宿主机环境体检与一键安装（`DoctorDialog` + `BootstrapDialog`）**：集成 `reims-ctl doctor` 与控制台环境检查（`reims-ctl`、`reims-util`、剪贴板后端）；缺依赖时可从界面直接克隆并安装上游 `reims-vgpu`，也可一键把当前程序写入应用菜单，无需打开终端。
-  - **macOS 安装器管理（`InstallerManagerDialog`）**：直接查看/删除 reims-ctl 数据目录下的 `installers/` 镜像（默认 `~/.local/share/reims-ctl/installers/`，遵循 `REIMS_CTL_DATA_DIR` 与绝对 `XDG_DATA_HOME`），并调用 `reims-util --json` 后台下载离线完整安装器或在线恢复镜像（支持实时进度条与断点续传）。
-  - **向导式创建与全程安装引导（`CreateVmWizard` + `VmDetailView`）**：支持离线完整安装器（默认推荐，创建阶段自动断网并填入 `--prev-lang`）、在线恢复镜像、本地镜像与已有磁盘导入；可指定虚拟机存储父目录（自动追加名称），导入磁盘时可自动关联同目录 `opencore.qcow2` + OVMF 以保留原 Mac 身份；进入 macOS Recovery 后提供步骤指引、QMP 一键键入安装命令（`sh /Volumes/Installer/install-macos.sh`）以及「完成安装并配置互通」一键收尾。
-  - **硬件、网络与电源控制**：启停、恢复模式（一次性 OpenCore 启动菜单 + 退出横幅 + 按需挂载安装盘）、强制断电、实时日志查看、CPU/内存/分辨率/无边框编辑、NAT / 仅主机 / 桥接网络切换以及带 `--keep-files` 选项的删除虚拟机。
-- **内嵌 Kestrel Host Bridge（`127.0.0.1:19847`，Token 鉴权）**：
-  - **双向剪贴板**：通过 P/Invoke `libX11` + `libXfixes`（含 `INCR` 分片与 `GdkPixbuf` 位图转 PNG）同步 UTF-8 文本、PNG/TIFF 图片与文件/文件夹；精确 `seq` 同步与超限/重名去重。
-  - **多共享文件夹与只读本机磁盘**：内置轻量 WebDAV 服务，自动挂载到 macOS 的 `~/ReimsSharedFolders/<id>` 与 `~/ReimsHostDrives/<id>`。
-  - **客体控制通道**：ACK 确认出队的指令队列、心跳状态展示、SSH 快捷命令与 QMP 键击输入。
-- **纯 C# GPT + HFS+ `REIMSTOOLS` 镜像生成器**：零外部依赖生成 Apple TN1150 布局镜像并挂载至 `bus=xhci.0`，双击 `Install-Tools.command` 即可完成 Guest Tools（v0.2.3）安装。
+## 功能
 
-## 架构总览
+- **环境体检**：检查 `reims-ctl`、`reims-util`、`/dev/kvm`、`/dev/udmabuf` 和剪贴板状态。
+- **安装依赖**：缺少 `reims-vgpu` 时，可以从界面下载并安装，安装过程显示在弹窗中。
+- **创建虚拟机**：支持离线完整安装器、在线恢复镜像、本地安装器、已有磁盘导入，以及 arm64 IPSW 恢复镜像。你可以指定虚拟机存放目录；导入旧磁盘时，程序可以自动关联同目录的 OpenCore 镜像。
+- **日常管理**：启动、关机、强制断电、恢复模式、日志查看、CPU 和内存调整、分辨率调整、NAT/仅主机/桥接网络、安装盘挂载、USB 设备管理和虚拟机删除。删除虚拟机时可以选择保留磁盘文件。
+- **剪贴板和共享文件夹**：宿主机和 macOS 之间可以同步文本、图片和文件。你可以把 Linux 文件夹共享给 macOS，也可以只读挂载本机磁盘。
+- **Guest Tools**：程序会生成一个只读工具盘。在 macOS 中打开工具盘并运行安装脚本后，剪贴板和共享文件夹功能即可使用。
 
-```text
-reims-console (.NET 10 自包含 + GirCore.Adw-1 GTK4/libadwaita)
-  ├── UI 对话框与主窗口：MainWindow / VmDetailView / CreateVmWizard / DoctorDialog / InstallerManagerDialog / LogViewerWindow / SettingsDialog
-  └── ReimsConsole.Core
-        ├── VM 生命周期：ReimsCtlClient + ReimsUtilClient + QmpClient
-        ├── X11/XWayland 剪贴板桥：X11ClipboardBackend (UTF-8 / PNG / INCR / 文件 URI)
-        ├── 内嵌 Kestrel Host Bridge (127.0.0.1:19847, Bearer/Basic 鉴权)
-        │     ├── /v1/clipboard（长轮询 + tar 安全打包解包）
-        │     ├── /dav-folders/<vm>/ 与 /dav/<vm>/drives/ 与 /dav-clip/<vm>/
-        │     └── /v1/heartbeat、/v1/commands、/v1/commands/ack
-        └── 纯 C# GPT + HFS+ 镜像生成器（REIMSTOOLS 只读盘，bus=xhci.0）
-              ↕  独立管理网卡 reimsgt0 (http://203.0.113.4:19847)
-macOS Guest Tools (LaunchAgent: guest-agent.sh v0.2.3 + pasteboard.js)
-```
+## 安装
 
-## 安装与首次运行（无需终端）
+### 从 Releases 下载
 
-**方式 A：从 Releases 下载（推荐，零终端）**
+1. 打开 [Releases](https://github.com/SteveZMTstudios/reims-client-linux/releases) 页面。
+2. 根据你的系统架构下载安装包：
 
-在 GitHub Releases 下载对应架构的安装包：
+   - 通用压缩包：`reims-console-linux-x64.tar.gz` 或 `reims-console-linux-arm64.tar.gz`。解压后运行其中的 `reims-console`。
+   - Debian 或 Ubuntu：`reims-console_amd64.deb` 或 `reims-console_arm64.deb`。
+   - Fedora、RHEL 或 openSUSE：`reims-console-x86_64.rpm` 或 `reims-console-aarch64.rpm`。
+   - AppImage：`reims-console-x86_64.AppImage` 或 `reims-console-aarch64.AppImage`。为文件添加执行权限后直接运行。
 
-- 通用：`reims-console-linux-x64.tar.gz` / `reims-console-linux-arm64.tar.gz`（解压后双击 `reims-console`）
-- Debian/Ubuntu：`reims-console_amd64.deb` / `reims-console_arm64.deb`
-- Fedora/RHEL/openSUSE：`reims-console-x86_64.rpm` / `reims-console-aarch64.rpm`
-- AppImage：`reims-console-x86_64.AppImage` / `reims-console-aarch64.AppImage`（`chmod +x` 后直接运行）
+3. 每个安装包都附带 `.sha256` 文件。Release 还提供 cosign `.sig` 签名和 GitHub provenance。
 
-发布包由 CI 在打 `v*` 标签时构建，附带 `.sha256` 与 cosign `.sig` / provenance。安装后按下面的第 2 步在界面里安装桌面集成（`.deb`/`.rpm` 已自带系统级桌面入口）。
+### 使用安装脚本
 
-**方式 B：一行命令安装/升级**
+运行以下命令：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/SteveZMTstudios/reims-client-linux/master/scripts/get.sh | bash
 ```
 
-脚本会下载 Releases 中最新的自包含包、校验 `.sha256`、解压到 `~/.local/share/reims-console` 并调用 `reims-console --install` 写入应用菜单。之后从应用菜单启动即可。
+脚本会执行以下操作：
 
-**首次运行的界面步骤（两种方式相同）**：
+1. 识别主机架构。
+2. 下载对应的压缩包和 `.sha256` 文件。
+3. 校验下载文件。
+4. 解压到 `~/.local/share/reims-console`。
+5. 运行 `reims-console --install`，写入应用菜单。
 
-1. 取得并运行 `reims-console`（解压后的目录或已安装位置均可）。
-2. 首次打开后点菜单 → **「环境体检」**：
-   - 缺少 `reims-ctl` / `reims-util` 时，点 **「一键安装」**，界面会克隆上游 `reims-vgpu` 并运行其安装脚本；
-   - 点 **「安装桌面集成」**，程序会复制自身到 `~/.local/share/reims-console/`、创建 `~/.local/bin/reims-console` 软链并写入应用菜单；
-   - 完成后点 **「重新检测」**，即可在同一界面看到全部检查项通过。
-3. 之后从应用菜单启动即可。卸载：在同一个「环境体检」窗口点 **「移除桌面集成」**，无需删除命令或打开终端。
+如果下载失败、缺少校验文件或校验失败，脚本会退出，不安装文件。
 
-开发者（可选）：`./scripts/install.sh` 等价于上述「安装桌面集成」，并额外执行自包含发布；两条脚本都会保留 GUI 安装的 `bootstrap/` 上游检出。
+### 从源码构建
 
-发布：打 `v*` 标签触发 `.github/workflows/release.yml`，先跑测试，再在 `ubuntu-latest` 与 `ubuntu-24.04-arm` 上分别构建 `linux-x64`/`linux-arm64` 自包含 `tar.gz`、`amd64`/`arm64` `.deb`、`x86_64`/`aarch64` `.rpm` 与同架构 AppImage，全部附带 `.sha256`，并由 cosign 签名 + 生成 provenance；普通 push/PR 由 `.github/workflows/ci.yml` 跑构建与 Xvfb 下的测试。
+```sh
+./scripts/install.sh
+```
+
+该脚本会构建自包含版本并安装到当前用户目录。卸载时运行：
+
+```sh
+./scripts/uninstall.sh
+```
+
+## 首次运行
+
+1. 启动 `reims-console`。你可以从应用菜单启动，也可以直接运行解压目录中的程序。
+2. 打开右上角菜单，点击 **环境体检**。
+3. 如果未安装 `reims-vgpu`，点击 **一键安装**，等待安装完成。
+4. 点击 **安装桌面集成**。程序会执行以下操作：
+   - 将自身复制到 `~/.local/share/reims-console`。
+   - 创建 `~/.local/bin/reims-console`。
+   - 写入应用菜单入口。
+5. 点击 **重新检测**，确认检查项通过。
+6. 如果需要卸载，点击 **移除桌面集成**。如果当前程序正在从安装目录运行，程序会提示你切换运行位置。
+
+## 创建 macOS 虚拟机
+
+1. 点击左上角的 **+**。
+2. 选择安装来源：离线安装器、在线恢复镜像、本地安装器、已有磁盘或 arm64 IPSW。
+3. 填写虚拟机名称、CPU 数量、内存和磁盘大小。如果需要，修改存放目录。
+4. 点击 **创建虚拟机**。程序会自动完成下载、创建和启动。
+
+创建完成后，详情页会显示安装步骤。进入 macOS 恢复界面后，按页面提示操作。使用离线安装器时，可以点击 **一键键入命令**。
+
+安装完成并进入 macOS 桌面后，点击 **完成安装并配置互通**。控制台会挂载 Guest Tools 并恢复网络。
+
+使用 IPSW 创建虚拟机时（arm64 主机原生运行，x86-64 主机使用 TCG 模拟），首次启动完成并关闭虚拟机后，点击详情页的 **完成 arm64 安装** 按钮。程序会运行 `reims-restore finish-eacs`。
+
+## 剪贴板和共享文件夹
+
+- 在宿主机复制文本、图片或文件后，可以直接粘贴到 macOS；反向操作同样有效。
+- 在详情页添加共享文件夹后，macOS 中会显示在 `~/ReimsSharedFolders/`。
+- 只读挂载的本机磁盘会显示在 `~/ReimsHostDrives/`。
+- 这些功能依赖 Guest Tools。如果尚未安装，详情页会显示工具盘挂载按钮。
+
+## 常见问题
+
+### 缺少 `reims-ctl` 或 `reims-util`
+
+打开 **环境体检**，点击 **一键安装 reims-vgpu**。安装完成后，点击 **重新检测**。
+
+如果仍然失败，请检查网络连接，以及系统中的 `git` 和 `cargo` 是否可用。安装日志会显示在安装弹窗中。
+
+### arm64 主机支持
+
+支持。下载 `linux-arm64` 安装包，然后在创建虚拟机时选择 **arm64 macOS 恢复镜像 IPSW**。
+
+Linux 主机需要 7.2 或更高版本的内核，这是 `reims-vgpu` 的要求；arm64 主机还需要支持 KVM。
+
+### x86-64 主机运行 arm64 macOS
+
+x86-64 主机可以通过 QEMU 的 TCG 模式运行 arm64 macOS，但性能较低。日常使用时，建议在 x86-64 主机上运行 x86-64 macOS。
+
+### 删除虚拟机后磁盘是否保留
+
+删除虚拟机时可以选择保留磁盘文件。选择保留后，虚拟机目录和磁盘文件会保留，只移除 `reims-ctl` 中的注册信息。
+
+### 更新程序是否影响配置
+
+不会。更新只替换程序文件。配置文件位于 `~/.config/reims-console`，虚拟机目录不会被修改，`~/.local/share/reims-console/bootstrap` 中的上游检出也会保留。
+
+## 开发与发布
+
+- CI 配置位于 `.github/workflows/ci.yml`。每次 push 和 pull request 都会执行构建（警告视为错误）和测试。
+- 发布配置位于 `.github/workflows/release.yml`。推送 `v*` 标签后，工作流会先运行测试，然后在 `ubuntu-latest` 和 `ubuntu-24.04-arm` 上构建 `tar.gz`、`.deb`、`.rpm` 和 AppImage。所有产物都会生成 `.sha256`、cosign 签名和 GitHub provenance，最后发布到 GitHub Release。
+- 本地构建和测试命令：
+
+```sh
+dotnet build ReimsConsole.sln -c Release -p:TreatWarningsAsErrors=true
+DISPLAY=:0 dotnet test ReimsConsole.sln -c Release --no-build
+```
+
+## 许可证
+
+本项目采用 **GPL-3.0-or-later**。完整许可证文本见 [LICENSE](LICENSE)，安装包内也包含 `LICENSE` 文件。对应版本的源码可从本仓库的 Release tag 获取。
+
+项目依赖的 `reims-vgpu` 采用 `GPL-2.0-or-later OR LGPL-3.0-or-later`。本项目选择 GPL-3.0-or-later，与上游的两种授权方式均兼容。使用和分发本项目时，请遵守 GPL 的相应义务。

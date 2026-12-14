@@ -239,6 +239,69 @@ public sealed class ReimsCtlTests
     }
 
     [Fact]
+    public async Task FinishEacsInvokesReorderToolBesideReimsCtl()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var dir = Directory.CreateTempSubdirectory("reims_eacs_stub_").FullName;
+        try
+        {
+            var ctl = Path.Combine(dir, "reims-ctl");
+            File.WriteAllText(ctl, "#!/bin/sh\n");
+            var restore = Path.Combine(dir, "reims-restore");
+            File.WriteAllText(restore, "#!/bin/sh\necho \"$1 $2\"\n");
+            var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            File.SetUnixFileMode(ctl, mode);
+            File.SetUnixFileMode(restore, mode);
+
+            var client = new ReimsCtlClient(ctl);
+            var lines = new List<string>();
+            var progress = new SyncProgress(lines.Add);
+            await client.FinishEacsAsync("/tmp/mac-arm", progress);
+            Assert.Contains("finish-eacs /tmp/mac-arm", lines);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task FinishEacsFailureKeepsStdoutAndStderrTail()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var dir = Directory.CreateTempSubdirectory("reims_eacs_fail_").FullName;
+        try
+        {
+            var ctl = Path.Combine(dir, "reims-ctl");
+            var restore = Path.Combine(dir, "reims-restore");
+            File.WriteAllText(ctl, "#!/bin/sh\n");
+            File.WriteAllText(restore, "#!/bin/sh\necho stdout-line\necho stderr-line >&2\nexit 3\n");
+            var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            File.SetUnixFileMode(ctl, mode);
+            File.SetUnixFileMode(restore, mode);
+
+            var client = new ReimsCtlClient(ctl);
+            var ex = await Assert.ThrowsAsync<ReimsCtlException>(() =>
+                client.FinishEacsAsync("/tmp/mac-arm"));
+            Assert.Contains("stdout-line", ex.Message);
+            Assert.Contains("stderr-line", ex.Message);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private sealed class SyncProgress(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
+    }
+
+    [Fact]
     public async Task DoctorReportsTimeoutInsteadOfHanging()
     {
         if (OperatingSystem.IsWindows())

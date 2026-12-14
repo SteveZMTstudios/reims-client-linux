@@ -40,6 +40,11 @@ public sealed class VmDetailView
     private readonly Gtk.Button _guideCopyCmdBtn;
     private readonly Gtk.Button _guideTypeCmdBtn;
     private readonly Gtk.Button _guideFinishBtn;
+    private readonly Gtk.Button _hideGuideBtn;
+    private readonly Adw.ActionRow _step1Row;
+    private readonly Adw.ActionRow _eacsRow;
+    private readonly Gtk.Button _eacsBtn;
+    private bool _eacsRunning;
 
     private readonly Adw.ActionRow _gtStatusRow;
     private readonly Gtk.Label _gtBadge;
@@ -161,10 +166,10 @@ public sealed class VmDetailView
         _installGuideGroup.Description = "按照以下步骤完成安装；Guest Tools 上线后此引导卡片将自动收起。";
         _installGuideGroup.Visible = false;
 
-        var step1Row = Adw.ActionRow.New();
-        step1Row.Title = "1. 使用磁盘工具抹掉系统盘";
-        step1Row.Subtitle = "进入 macOS 恢复界面后打开「磁盘工具」，选中虚拟磁盘并抹掉为 APFS 格式。";
-        _installGuideGroup.Add(step1Row);
+        _step1Row = Adw.ActionRow.New();
+        _step1Row.Title = "1. 使用磁盘工具抹掉系统盘";
+        _step1Row.Subtitle = "进入 macOS 恢复界面后打开「磁盘工具」，选中虚拟磁盘并抹掉为 APFS 格式。";
+        _installGuideGroup.Add(_step1Row);
 
         _guideStep2Row = Adw.ActionRow.New();
         _guideCopyCmdBtn = Gtk.Button.NewWithLabel("复制命令");
@@ -178,18 +183,29 @@ public sealed class VmDetailView
         _guideStep2Row.AddSuffix(_guideTypeCmdBtn);
         _installGuideGroup.Add(_guideStep2Row);
 
+        _eacsRow = Adw.ActionRow.New();
+        _eacsRow.Title = "完成 arm64 安装（finish-eacs）";
+        _eacsRow.Subtitle = "首次启动让 macOS 完成 Data 卷初始化后，点击右侧按钮完成收尾；如提示还需一次启动，请再次启动后重试。";
+        _eacsRow.Visible = false;
+        _eacsBtn = Gtk.Button.NewWithLabel("完成 arm64 安装");
+        _eacsBtn.Valign = Gtk.Align.Center;
+        _eacsBtn.AddCssClass("suggested-action");
+        _eacsBtn.OnClicked += (_, _) => FinishEacs();
+        _eacsRow.AddSuffix(_eacsBtn);
+        _installGuideGroup.Add(_eacsRow);
+
         var step3Row = Adw.ActionRow.New();
         step3Row.Title = "3. 完成安装并配置互通";
         step3Row.Subtitle = "安装完成并进入 macOS 桌面后，点击右侧按钮弹出安装盘、恢复联网并挂载 REIMSTOOLS。";
-        var hideGuideBtn = Gtk.Button.NewWithLabel("隐藏引导");
-        hideGuideBtn.Valign = Gtk.Align.Center;
-        hideGuideBtn.AddCssClass("flat");
-        hideGuideBtn.OnClicked += (_, _) => HideInstallGuide();
+        _hideGuideBtn = Gtk.Button.NewWithLabel("隐藏引导");
+        _hideGuideBtn.Valign = Gtk.Align.Center;
+        _hideGuideBtn.AddCssClass("flat");
+        _hideGuideBtn.OnClicked += (_, _) => HideInstallGuide();
         _guideFinishBtn = Gtk.Button.NewWithLabel("完成安装并配置互通");
         _guideFinishBtn.Valign = Gtk.Align.Center;
         _guideFinishBtn.AddCssClass("suggested-action");
         _guideFinishBtn.OnClicked += (_, _) => OnFinishInstallation();
-        step3Row.AddSuffix(hideGuideBtn);
+        step3Row.AddSuffix(_hideGuideBtn);
         step3Row.AddSuffix(_guideFinishBtn);
         _installGuideGroup.Add(step3Row);
         page.Add(_installGuideGroup);
@@ -503,12 +519,38 @@ public sealed class VmDetailView
 
             bool showGuide = !string.IsNullOrEmpty(vmCfg.InstallGuideMode) || detail.HasInstaller;
             _installGuideGroup.Visible = showGuide;
+            _eacsRow.Visible = false;
             if (showGuide)
             {
+                bool ipswGuide = vmCfg.InstallGuideMode == "ipsw";
+                bool ipswDone = vmCfg.InstallGuideMode == "ipsw-done";
                 bool offlineGuide = vmCfg.InstallGuideMode == "offline" ||
                     (detail.HasInstaller && detail.Installer.Contains("offline", StringComparison.OrdinalIgnoreCase));
-                if (offlineGuide)
+                _eacsRow.Visible = ipswGuide;
+                _eacsBtn.Sensitive = !running && !_eacsRunning;
+                _guideFinishBtn.Sensitive = !ipswGuide;
+                _hideGuideBtn.Sensitive = !ipswGuide;
+                if (ipswGuide || ipswDone)
                 {
+                    _step1Row.Title = "1. 首次启动并等待 macOS 初始化";
+                    _step1Row.Subtitle = "IPSW 恢复不需要使用磁盘工具抹盘；启动虚拟机并等待首次初始化完成。";
+                    _guideCopyCmdBtn.Visible = false;
+                    _guideTypeCmdBtn.Visible = false;
+                    if (ipswDone)
+                    {
+                        _guideStep2Row.Title = "2. arm64 收尾已完成";
+                        _guideStep2Row.Subtitle = "进入 macOS 桌面后，点击第 3 步「完成安装并配置互通」。";
+                    }
+                    else
+                    {
+                        _guideStep2Row.Title = "2. 关机后完成 arm64 收尾";
+                        _guideStep2Row.Subtitle = "点击下方「完成 arm64 安装」；如提示还需一次启动，请再次启动并关机后重试。";
+                    }
+                }
+                else if (offlineGuide)
+                {
+                    _step1Row.Title = "1. 使用磁盘工具抹掉系统盘";
+                    _step1Row.Subtitle = "进入 macOS 恢复界面后打开「磁盘工具」，选中虚拟磁盘并抹掉为 APFS 格式。";
                     _guideStep2Row.Title = "2. 在终端运行离线安装命令";
                     _guideStep2Row.Subtitle = "打开顶部菜单「实用工具 → 终端」，点击右侧「一键键入命令」（sh /Volumes/Installer/install-macos.sh）。";
                     _guideCopyCmdBtn.Visible = true;
@@ -517,6 +559,8 @@ public sealed class VmDetailView
                 }
                 else
                 {
+                    _step1Row.Title = "1. 使用磁盘工具抹掉系统盘";
+                    _step1Row.Subtitle = "进入 macOS 恢复界面后打开「磁盘工具」，选中虚拟磁盘并抹掉为 APFS 格式。";
                     _guideStep2Row.Title = "2. 开始在线恢复安装";
                     _guideStep2Row.Subtitle = "关闭磁盘工具后，在恢复界面直接点击「重新安装 macOS」，选择刚才抹掉的 APFS 磁盘。";
                     _guideCopyCmdBtn.Visible = false;
@@ -603,7 +647,7 @@ public sealed class VmDetailView
         }
     }
 
-    private void RunCtlAsync(string label, Func<Task<string>> action)
+    private void RunCtlAsync(string label, Func<Task<string>> action, Action<bool>? onUiComplete = null)
     {
         _ = Task.Run(async () =>
         {
@@ -619,6 +663,7 @@ public sealed class VmDetailView
             }
             GLib.Functions.IdleAdd(0, () =>
             {
+                onUiComplete?.Invoke(err is null);
                 _toast(err is not null ? $"{label}失败: {err.Message}" : (msg ?? $"{label}成功"));
                 _refreshList();
                 return false;
@@ -703,6 +748,11 @@ public sealed class VmDetailView
     private void OnStart()
     {
         if (_detail is null) return;
+        if (_eacsRunning)
+        {
+            _toast("正在完成 arm64 安装收尾，请稍候");
+            return;
+        }
         var detail = _detail;
         var name = detail.Name;
         var vmCfg = _vmCfg;
@@ -968,15 +1018,67 @@ public sealed class VmDetailView
     private void HideInstallGuide()
     {
         if (_vmCfg is null) return;
+        if (_vmCfg.InstallGuideMode == "ipsw")
+        {
+            _toast("请先完成 arm64 安装收尾，再隐藏引导");
+            return;
+        }
         _vmCfg.InstallGuideMode = string.Empty;
         _config.Save();
         _installGuideGroup.Visible = false;
         _toast("已隐藏安装引导卡片");
     }
 
+    private void FinishEacs()
+    {
+        if (_detail is null || _vmCfg is null) return;
+        if (_detail.IsRunning)
+        {
+            _toast("请先关闭虚拟机，再完成 arm64 安装收尾");
+            return;
+        }
+        if (_eacsRunning) return;
+        _eacsRunning = true;
+        _eacsBtn.Sensitive = false;
+
+        var detail = _detail;
+        var vmCfg = _vmCfg;
+        RunCtlAsync("完成 arm64 安装", async () =>
+            {
+                await _ctl.FinishEacsAsync(detail.Directory);
+                return "arm64 macOS 安装收尾完成";
+            },
+            onUiComplete: ok =>
+            {
+                _eacsRunning = false;
+                if (ok)
+                {
+                    vmCfg.InstallGuideMode = "ipsw-done";
+                    _config.Save();
+                }
+                if (_detail?.Name != detail.Name)
+                    return;
+                _eacsBtn.Sensitive = !ok;
+                if (ok)
+                {
+                    _eacsRow.Visible = false;
+                    _guideFinishBtn.Sensitive = true;
+                    _step1Row.Title = "1. 首次启动并等待 macOS 初始化";
+                    _step1Row.Subtitle = "IPSW 恢复不需要使用磁盘工具抹盘；启动虚拟机并等待首次初始化完成。";
+                    _guideStep2Row.Title = "2. arm64 收尾已完成";
+                    _guideStep2Row.Subtitle = "进入 macOS 桌面后，点击第 3 步「完成安装并配置互通」。";
+                }
+            });
+    }
+
     private void OnFinishInstallation()
     {
         if (_detail is null || _vmCfg is null) return;
+        if (_vmCfg.InstallGuideMode == "ipsw")
+        {
+            _toast("请先完成 arm64 安装收尾，再配置互通");
+            return;
+        }
         var detail = _detail;
         var vmCfg = _vmCfg;
         var name = detail.Name;
@@ -1024,6 +1126,11 @@ public sealed class VmDetailView
     public void PromptDeleteVm()
     {
         if (_detail is null) return;
+        if (_eacsRunning)
+        {
+            _toast("正在完成 arm64 安装收尾，请稍候");
+            return;
+        }
         if (_detail.IsRunning)
         {
             _toast("请先关闭虚拟机再执行删除");

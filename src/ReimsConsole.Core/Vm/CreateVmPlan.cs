@@ -179,6 +179,20 @@ public sealed partial class CreateVmPlan
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (request.SourceKind == VmCreateSourceKind.Ipsw)
+        {
+            if (string.IsNullOrWhiteSpace(request.IpswPath))
+                throw new InvalidOperationException("IpswPath is required for an arm64 VM");
+            if (!string.Equals(request.IpswPath, "latest", StringComparison.OrdinalIgnoreCase) &&
+                IsIpswPathLike(request.IpswPath))
+            {
+                var ipsw = AppPaths.ExpandHome(request.IpswPath.Trim());
+                if (!File.Exists(ipsw))
+                    throw new InvalidOperationException($"IPSW image not found: {request.IpswPath}");
+            }
+            return;
+        }
+
         if (request.SourceKind == VmCreateSourceKind.ImportDisk)
         {
             if (string.IsNullOrWhiteSpace(request.DiskPath))
@@ -282,6 +296,27 @@ public sealed partial class CreateVmPlan
         request.InstallerPath = ExpandOrNull(request.InstallerPath);
         request.DiskPath = ExpandOrNull(request.DiskPath);
         request.OpenCorePath = ExpandOrNull(request.OpenCorePath);
+        request.IpswPath = NormalizeIpsw(request.IpswPath);
+    }
+
+    private static string? NormalizeIpsw(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var trimmed = value.Trim();
+        if (string.Equals(trimmed, "latest", StringComparison.OrdinalIgnoreCase))
+            return "latest";
+        return IsIpswPathLike(trimmed) ? Path.GetFullPath(AppPaths.ExpandHome(trimmed)) : trimmed;
+    }
+
+    private static bool IsIpswPathLike(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed.Contains(Path.DirectorySeparatorChar) ||
+               trimmed.Contains(Path.AltDirectorySeparatorChar) ||
+               trimmed.StartsWith("~", StringComparison.Ordinal) ||
+               trimmed.StartsWith(".", StringComparison.Ordinal) ||
+               trimmed.EndsWith(".ipsw", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? ExpandOrNull(string? path) =>
@@ -298,6 +333,26 @@ public sealed partial class CreateVmPlan
 
     private static void ValidateConflicts(CreateVmRequest request)
     {
+        if (request.SourceKind != VmCreateSourceKind.Ipsw &&
+            !string.IsNullOrWhiteSpace(request.IpswPath))
+        {
+            throw new InvalidOperationException("IpswPath is only for an IPSW VM.");
+        }
+
+        if (request.SourceKind == VmCreateSourceKind.Ipsw)
+        {
+            if (!string.IsNullOrWhiteSpace(request.InstallerPath) ||
+                !string.IsNullOrWhiteSpace(request.MacOsVersion) ||
+                !string.IsNullOrWhiteSpace(request.DiskPath) ||
+                !string.IsNullOrWhiteSpace(request.OpenCorePath) ||
+                !string.IsNullOrWhiteSpace(request.PrevLang))
+            {
+                throw new InvalidOperationException(
+                    "An IPSW VM takes neither an installer, a disk, OpenCore, nor PrevLang.");
+            }
+            return;
+        }
+
         if (request.SourceKind == VmCreateSourceKind.ImportDisk)
         {
             if (!string.IsNullOrWhiteSpace(request.InstallerPath))
@@ -328,7 +383,15 @@ public sealed partial class CreateVmPlan
         if (!string.IsNullOrWhiteSpace(req.Memory))
             args.AddRange(["--memory", req.Memory.Trim()]);
 
-        if (req.SourceKind == VmCreateSourceKind.ImportDisk)
+        if (req.SourceKind == VmCreateSourceKind.Ipsw)
+        {
+            if (string.IsNullOrWhiteSpace(req.IpswPath))
+                throw new ArgumentException("IpswPath is required for an IPSW VM", nameof(req));
+            if (!string.IsNullOrWhiteSpace(req.DiskSize))
+                args.AddRange(["--disk-size", req.DiskSize.Trim()]);
+            args.AddRange(["--ipsw", req.IpswPath]);
+        }
+        else if (req.SourceKind == VmCreateSourceKind.ImportDisk)
         {
             if (string.IsNullOrWhiteSpace(req.DiskPath))
                 throw new ArgumentException("DiskPath is required for ImportDisk", nameof(req));

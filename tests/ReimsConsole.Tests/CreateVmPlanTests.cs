@@ -146,6 +146,42 @@ public sealed class CreateVmPlanTests
                 ],
                 importPlan.ToArgs());
 
+            var ipswPlan = CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-arm",
+                Cpus = 8,
+                Memory = "16G",
+                DiskSize = "256G",
+                SourceKind = VmCreateSourceKind.Ipsw,
+                IpswPath = "latest",
+            }, baseDir);
+            Assert.Equal(
+                [
+                    "create", "mac-arm",
+                    "--dir", Path.Combine(baseDir, "mac-arm"),
+                    "--cpus", "8", "--memory", "16G", "--disk-size", "256G", "--ipsw", "latest",
+                ],
+                ipswPlan.ToArgs());
+
+            var localIpsw = Path.Combine(root, "UniversalMac.ipsw");
+            File.WriteAllText(localIpsw, "x");
+            var localIpswPlan = CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-arm-local",
+                SourceKind = VmCreateSourceKind.Ipsw,
+                IpswPath = localIpsw,
+            }, baseDir);
+            Assert.Contains(localIpsw, localIpswPlan.ToArgs());
+            Assert.Contains("--ipsw", localIpswPlan.ToArgs());
+
+            var versionPlan = CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-arm-version",
+                SourceKind = VmCreateSourceKind.Ipsw,
+                IpswPath = "26B131",
+            }, baseDir);
+            Assert.Contains("26B131", versionPlan.ToArgs());
+
             var clone = importPlan.Request;
             clone.Name = "changed";
             Assert.Equal(Path.Combine(baseDir, "mac-imp"), importPlan.TargetDirectory);
@@ -357,6 +393,29 @@ public sealed class CreateVmPlanTests
                 SourceKind = VmCreateSourceKind.ImportDisk,
                 DiskPath = disk,
                 OpenCorePath = badOc,
+            }, baseDir));
+
+            Assert.Throws<InvalidOperationException>(() => CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-arm",
+                SourceKind = VmCreateSourceKind.Ipsw,
+                IpswPath = Path.Combine(root, "missing.ipsw"),
+            }, baseDir));
+
+            Assert.Throws<InvalidOperationException>(() => CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-arm",
+                SourceKind = VmCreateSourceKind.Ipsw,
+                IpswPath = "latest",
+                InstallerPath = installer,
+            }, baseDir));
+
+            Assert.Throws<InvalidOperationException>(() => CreateVmPlan.Build(new CreateVmRequest
+            {
+                Name = "mac-off",
+                SourceKind = VmCreateSourceKind.OfflineInstaller,
+                MacOsVersion = "latest",
+                IpswPath = "latest",
             }, baseDir));
 
             var partInstaller = Path.Combine(root, "installer.img.part");

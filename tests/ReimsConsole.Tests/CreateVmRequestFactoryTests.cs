@@ -29,6 +29,20 @@ public sealed class CreateVmRequestFactoryTests
     }
 
     [Fact]
+    public void MapsIpswSelection()
+    {
+        var latest = CreateVmRequestFactory.BuildSource(new VmSourceSelection(VmCreateSourceKind.Ipsw));
+        Assert.Equal("latest", latest.IpswPath);
+        Assert.Null(latest.InstallerPath);
+        Assert.Null(latest.DiskPath);
+
+        var local = CreateVmRequestFactory.BuildSource(new VmSourceSelection(
+            VmCreateSourceKind.Ipsw,
+            IpswPath: "/tmp/UniversalMac.ipsw"));
+        Assert.Equal("/tmp/UniversalMac.ipsw", local.IpswPath);
+    }
+
+    [Fact]
     public void MapsImportDiskWithoutInstallerOrLanguage()
     {
         var request = CreateVmRequestFactory.Build(

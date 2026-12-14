@@ -6,6 +6,7 @@ public enum VmCreateSourceKind
     OnlineInstaller,
     LocalInstaller,
     ImportDisk,
+    Ipsw,
 }
 
 /// <summary>
@@ -25,6 +26,11 @@ public sealed class CreateVmRequest
     public string? MacOsVersion { get; set; }
     public string? DiskPath { get; set; }
     public string DiskMode { get; set; } = "copy";
+    /// <summary>
+    /// An arm64 macOS restore image: <c>latest</c> or a local <c>.ipsw</c> path.
+    /// Mutually exclusive with the installer/disk/OpenCore fields.
+    /// </summary>
+    public string? IpswPath { get; set; }
     public string? OpenCorePath { get; set; }
     public string? PrevLang { get; set; }
     /// <summary>Defaults to reims-ctl's own default: networking on.</summary>

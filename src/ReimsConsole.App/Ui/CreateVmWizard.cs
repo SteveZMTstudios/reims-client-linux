@@ -58,6 +58,7 @@ public sealed class CreateVmWizard
     private List<OnlineInstallerRelease> _onlineReleases = [];
     private List<InstallerChoice> _activeChoices = [];
     private string _pickedFilePath = string.Empty;
+    private VmCreateSourceKind _lastSourceKind = VmCreateSourceKind.OfflineInstaller;
     private string _pickedOpenCorePath = string.Empty;
     private string _pickedVmBaseDir = string.Empty;
     private int _step;
@@ -122,6 +123,7 @@ public sealed class CreateVmWizard
             "在线恢复镜像（下载体积小，安装需联网）",
             "选择本地安装器镜像（.img / .dmg）",
             "导入已有 macOS 磁盘（.qcow2 / .raw / .vmdk 等）",
+            "arm64 macOS 恢复镜像 IPSW（arm64 主机，或 x86-64 模拟）",
         ]);
         _sourceKindRow.Selected = 0;
         _sourceKindRow.OnNotify += (_, args) =>
@@ -426,12 +428,24 @@ public sealed class CreateVmWizard
     private void UpdateSourceVisibility()
     {
         var kind = SelectedKind;
+        if (kind != _lastSourceKind)
+        {
+            _lastSourceKind = kind;
+            _pickedFilePath = string.Empty;
+            _localFileRow.Subtitle = "尚未选择";
+            SetPickedOpenCore(string.Empty);
+        }
         bool isCatalog = kind is VmCreateSourceKind.OfflineInstaller or VmCreateSourceKind.OnlineInstaller;
         _catalogGroup.Visible = isCatalog;
         _localFileGroup.Visible = !isCatalog;
         _diskModeRow.Visible = kind == VmCreateSourceKind.ImportDisk;
         _opencoreRow.Visible = kind == VmCreateSourceKind.ImportDisk;
-        _localFileRow.Title = kind == VmCreateSourceKind.ImportDisk ? "已有磁盘文件（.qcow2 / .raw / .vmdk）" : "本地安装器文件（.img / .dmg）";
+        _localFileRow.Title = kind switch
+        {
+            VmCreateSourceKind.ImportDisk => "已有磁盘文件（.qcow2 / .raw / .vmdk）",
+            VmCreateSourceKind.Ipsw => "本地 IPSW 文件（留空则自动下载 latest）",
+            _ => "本地安装器文件（.img / .dmg）",
+        };
         if (isCatalog && _catalogLoaded)
             RebuildCatalogChoices();
         UpdateStep0NextSensitivity();
@@ -463,7 +477,12 @@ public sealed class CreateVmWizard
     private async void PickLocalFileAsync()
     {
         var dlg = Gtk.FileDialog.New();
-        dlg.Title = SelectedKind == VmCreateSourceKind.ImportDisk ? "选择已有磁盘镜像" : "选择本地安装器镜像";
+        dlg.Title = SelectedKind switch
+        {
+            VmCreateSourceKind.ImportDisk => "选择已有磁盘镜像",
+            VmCreateSourceKind.Ipsw => "选择本地 IPSW 恢复镜像",
+            _ => "选择本地安装器镜像",
+        };
         if (Directory.Exists(AppPaths.HomeDir))
             dlg.InitialFolder = Gio.FileHelper.NewForPath(AppPaths.HomeDir);
 
@@ -626,7 +645,7 @@ public sealed class CreateVmWizard
             }
             bool isImport = kind == VmCreateSourceKind.ImportDisk;
             _diskSizeRow.Visible = !isImport;
-            _prevLangRow.Visible = !isImport;
+            _prevLangRow.Visible = !isImport && kind != VmCreateSourceKind.Ipsw;
             _step = 1;
             _stack.SetVisibleChildName("step2");
             _backBtn.Visible = true;
@@ -680,7 +699,8 @@ public sealed class CreateVmWizard
         PickedFilePath: _pickedFilePath,
         PickedOpenCorePath: _pickedOpenCorePath,
         CatalogLocalPath: SelectedCatalogChoice?.LocalPath,
-        CatalogVersionOrSlug: SelectedCatalogChoice?.VersionOrSlug);
+        CatalogVersionOrSlug: SelectedCatalogChoice?.VersionOrSlug,
+        IpswPath: SelectedKind == VmCreateSourceKind.Ipsw ? _pickedFilePath : null);
 
     private void StartCreation(CreateVmPlan plan)
     {
@@ -799,6 +819,7 @@ public sealed class CreateVmWizard
                 {
                     VmCreateSourceKind.OfflineInstaller => "offline",
                     VmCreateSourceKind.OnlineInstaller or VmCreateSourceKind.LocalInstaller => "online",
+                    VmCreateSourceKind.Ipsw => "ipsw",
                     _ => string.Empty,
                 };
                 _config.ActiveVm = vmName;

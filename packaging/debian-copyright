@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: reims-console
+Source: https://github.com/SteveZMTstudios/reims-client-linux
+Files: *
+Copyright: 2026 reims-client-linux contributors
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.
+Comment: Third-party components and their MIT license texts are listed in
+ /usr/share/doc/reims-console/THIRD-PARTY-NOTICES.

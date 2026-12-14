@@ -55,6 +55,10 @@ Categories=System;Emulator;
 Keywords=macos;reims;vm;virtual;console;
 EOF
 cp "${repo_root}/desktop/reims-macos.svg" "${root}/usr/share/icons/hicolor/scalable/apps/reims-macos.svg"
+mkdir -p "${root}/usr/share/licenses/reims-console"
+cp "${repo_root}/LICENSE" "${root}/usr/share/licenses/reims-console/LICENSE"
+cp "${repo_root}/THIRD-PARTY-NOTICES" "${root}/usr/share/licenses/reims-console/THIRD-PARTY-NOTICES"
+cp "${repo_root}/THIRD-PARTY-NOTICES-DOTNET.txt" "${root}/usr/share/licenses/reims-console/THIRD-PARTY-NOTICES-DOTNET.txt"
 
 cat > "${top}/SPECS/reims-console.spec" <<EOF
 %global debug_package %{nil}
@@ -63,7 +67,7 @@ Name: reims-console
 Version: ${version}
 Release: 1%{?dist}
 Summary: macOS VM console for reims-vgpu
-License: Proprietary
+License: GPL-3.0-or-later
 BuildArch: ${rpm_arch}
 AutoReqProv: no
 Requires: (gtk4 or libgtk-4-1)
@@ -83,6 +87,9 @@ cp -a %{_sourcedir}/root/. %{buildroot}/
 /usr/lib/reims-console
 /usr/share/applications/reims-console.desktop
 /usr/share/icons/hicolor/scalable/apps/reims-macos.svg
+/usr/share/licenses/reims-console/LICENSE
+/usr/share/licenses/reims-console/THIRD-PARTY-NOTICES
+/usr/share/licenses/reims-console/THIRD-PARTY-NOTICES-DOTNET.txt
 %changelog
 * $(LC_ALL=C date '+%a %b %d %Y') reims-client-linux <reims-client-linux@users.noreply.github.com> - ${version}-1
 - Automated package build

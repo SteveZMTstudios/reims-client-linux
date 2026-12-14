@@ -26,4 +26,28 @@ public sealed class AppPathsTests
             Path.Combine(home, ".local", "share", "reims-ctl"),
             AppPaths.ResolveReimsCtlDataDir("  ", null, home));
     }
+
+    [Fact]
+    public void DetectsExecutableReimsRestoreBesideCtl()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var root = Directory.CreateTempSubdirectory("reims_restore_detect_").FullName;
+        try
+        {
+            var ctl = Path.Combine(root, "reims-ctl");
+            var restore = Path.Combine(root, "reims-restore");
+            File.WriteAllText(ctl, "");
+            File.WriteAllText(restore, "");
+            Assert.NotEqual(restore, AppPaths.DetectReimsRestore(ctl));
+
+            File.SetUnixFileMode(restore, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Assert.Equal(restore, AppPaths.DetectReimsRestore(ctl));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

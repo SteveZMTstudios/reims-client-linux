@@ -1075,6 +1075,69 @@ public sealed partial class ReimsCtlClient
         return "en-US:0";
     }
 
+    public async Task FinishEacsAsync(
+        string vmDirectory,
+        IProgress<string>? log = null,
+        CancellationToken ct = default)
+    {
+        var restore = AppPaths.DetectReimsRestore(Binary)
+            ?? throw new ReimsCtlException("未找到 reims-restore；请先完成 reims-vgpu 安装");
+        var psi = new ProcessStartInfo(restore)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add("finish-eacs");
+        psi.ArgumentList.Add(vmDirectory);
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+        using var proc = Process.Start(psi)
+            ?? throw new ReimsCtlException($"Failed to start {restore}");
+        proc.StandardInput.Close();
+        using var reg = linked.Token.Register(() =>
+        {
+            try
+            {
+                if (!proc.HasExited)
+                    proc.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // best effort
+            }
+        });
+
+        var lines = new List<string>();
+        var stderrTask = proc.StandardError.ReadToEndAsync(CancellationToken.None);
+        while (true)
+        {
+            var line = await proc.StandardOutput.ReadLineAsync(linked.Token);
+            if (line is null)
+                break;
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0)
+                continue;
+            lock (lines) lines.Add(trimmed);
+            log?.Report(trimmed);
+        }
+        await proc.WaitForExitAsync(linked.Token);
+        var stderr = (await stderrTask).Trim();
+        if (proc.ExitCode != 0)
+        {
+            var parts = new List<string>();
+            if (lines.Count > 0)
+                parts.Add(string.Join("\n", lines.TakeLast(5)));
+            if (!string.IsNullOrEmpty(stderr))
+                parts.Add(stderr);
+            var tail = string.Join("\n", parts);
+            throw new ReimsCtlException(string.IsNullOrEmpty(tail) ? $"reims-restore 退出码 {proc.ExitCode}" : tail);
+        }
+    }
+
     public async Task CreateVmAsync(
         CreateVmPlan plan,
         IProgress<string>? logProgress = null,

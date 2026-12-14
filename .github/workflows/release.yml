@@ -68,6 +68,9 @@ jobs:
             -p:TreatWarningsAsErrors=true \
             -p:DebugType=none
 
+      - name: Verify .NET third-party notices
+        run: echo "66f1d4e44973185519bb4aa8a9718eb22fc7af2cc532e3ae9cfc4c127ee7fc54  THIRD-PARTY-NOTICES-DOTNET.txt" | sha256sum -c -
+
       - name: Smoke-test the published bundle
         run: |
           set -euo pipefail
@@ -113,6 +116,10 @@ jobs:
           Keywords=macos;reims;vm;virtual;console;
           EOF
           cp desktop/reims-macos.svg "${root}/usr/share/icons/hicolor/scalable/apps/reims-macos.svg"
+          mkdir -p "${root}/usr/share/doc/reims-console"
+          cp packaging/debian-copyright "${root}/usr/share/doc/reims-console/copyright"
+          cp THIRD-PARTY-NOTICES "${root}/usr/share/doc/reims-console/THIRD-PARTY-NOTICES"
+          cp THIRD-PARTY-NOTICES-DOTNET.txt "${root}/usr/share/doc/reims-console/THIRD-PARTY-NOTICES-DOTNET.txt"
           cat > "${root}/DEBIAN/control" <<EOF
           Package: reims-console
           Version: ${version}

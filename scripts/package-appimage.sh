@@ -82,6 +82,10 @@ Categories=System;Emulator;
 Keywords=macos;reims;vm;virtual;console;
 EOF
 cp "${repo_root}/desktop/reims-macos.svg" "${appdir}/reims-macos.svg"
+mkdir -p "${appdir}/usr/share/doc/reims-console"
+cp "${repo_root}/LICENSE" "${appdir}/usr/share/doc/reims-console/copyright"
+cp "${repo_root}/THIRD-PARTY-NOTICES" "${appdir}/usr/share/doc/reims-console/THIRD-PARTY-NOTICES"
+cp "${repo_root}/THIRD-PARTY-NOTICES-DOTNET.txt" "${appdir}/usr/share/doc/reims-console/THIRD-PARTY-NOTICES-DOTNET.txt"
 chmod -R a+rX "${appdir}"
 
 mkdir -p "$(dirname "${out}")"

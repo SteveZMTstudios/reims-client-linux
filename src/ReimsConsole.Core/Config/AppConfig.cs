@@ -395,6 +395,36 @@ public static class AppPaths
         }
         return null;
     }
+
+    public static string? DetectReimsRestore(string? reimsCtlBinary = null)
+    {
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(reimsCtlBinary))
+        {
+            var ctlDir = Path.GetDirectoryName(ExpandHome(reimsCtlBinary.Trim()));
+            if (!string.IsNullOrEmpty(ctlDir))
+                candidates.Add(Path.Combine(ctlDir, "reims-restore"));
+        }
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            candidates.Add(Path.Combine(dir, "reims-restore"));
+        candidates.Add(Path.Combine(HomeDir, ".cargo", "bin", "reims-restore"));
+
+        foreach (var cand in candidates)
+        {
+            try
+            {
+                if (!File.Exists(cand)) continue;
+                if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+                    return cand;
+                var mode = File.GetUnixFileMode(cand);
+                if ((mode & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
+                    return cand;
+            }
+            catch { }
+        }
+        return null;
+    }
 }
 
 public sealed class AppConfig
