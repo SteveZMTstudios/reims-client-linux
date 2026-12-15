@@ -560,6 +560,7 @@ public sealed partial class ReimsCtlClient
 
         var psi = new ProcessStartInfo(Binary)
         {
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -570,6 +571,7 @@ public sealed partial class ReimsCtlClient
 
         using var proc = Process.Start(psi)
             ?? throw new ReimsCtlException($"Failed to start {Binary}");
+        proc.StandardInput.Close();
         var stdoutTask = proc.StandardOutput.ReadToEndAsync(linked.Token);
         var stderrTask = proc.StandardError.ReadToEndAsync(linked.Token);
         await proc.WaitForExitAsync(linked.Token);
@@ -835,6 +837,9 @@ public sealed partial class ReimsCtlClient
         UpdateVmTomlExtraArgs(detail.Directory, updated);
     }
 
+    // reims-ctl prompts for VM delete, snapshot restore/delete, and downloads
+    // delete. The console has no interactive stdin, so every such invocation
+    // must pass --yes; tests assert the builders that are in use.
     public static string[] BuildDeleteArgs(string name, bool keepFiles = false) =>
         keepFiles ? ["delete", "--yes", name, "--keep-files"] : ["delete", "--yes", name];
 
@@ -1053,8 +1058,11 @@ public sealed partial class ReimsCtlClient
         return ParseDownloadsOutput(output, AppPaths.InstallersDir);
     }
 
+    public static string[] BuildDeleteDownloadArgs(string name) =>
+        ["downloads", "delete", "--yes", name];
+
     public Task DeleteDownloadAsync(string name, CancellationToken ct = default) =>
-        RunAsync(["downloads", "delete", name], TimeSpan.FromSeconds(30), ct);
+        RunAsync(BuildDeleteDownloadArgs(name), TimeSpan.FromSeconds(30), ct);
 
     public static string DetectDefaultPrevLang(string? langEnv = null)
     {

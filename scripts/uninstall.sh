@@ -13,7 +13,7 @@ if [ -d "${SHARE_DIR}" ]; then
     find "${SHARE_DIR}" -mindepth 1 -maxdepth 1 ! -name bootstrap -exec rm -rf {} +
     rmdir "${SHARE_DIR}" 2>/dev/null || true
 fi
-rm -f "${APPS_DIR}/reims-console.desktop" "${APPS_DIR}/reims-mac.desktop"
+rm -f "${APPS_DIR}/io.reims.Console.desktop" "${APPS_DIR}/reims-console.desktop" "${APPS_DIR}/reims-mac.desktop"
 rm -f "${ICONS_DIR}/reims-macos.svg"
 
 if command -v update-desktop-database >/dev/null 2>&1; then

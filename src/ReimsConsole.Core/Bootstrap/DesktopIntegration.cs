@@ -20,7 +20,7 @@ public sealed record DesktopUninstallResult(
 public static class DesktopIntegration
 {
     public const string ExecutableName = "reims-console";
-    public const string DesktopFileName = "reims-console.desktop";
+    public const string DesktopFileName = "io.reims.Console.desktop";
     public const string IconFileName = "reims-macos.svg";
     private const string BootstrapDirectoryName = "bootstrap";
 
@@ -36,8 +36,9 @@ public static class DesktopIntegration
         Comment[zh_CN]=管理 macOS 虚拟机、宿客剪贴板与共享目录（reims-vgpu）
         Exec={EscapeDesktopExec(execPath)}
         Icon={EscapeDesktopIcon(iconPath)}
+        StartupWMClass=io.reims.Console
         Terminal=false
-        StartupNotify=true
+        StartupNotify=false
         Categories=System;Emulator;
         Keywords=macos;reims;vm;virtual;console;
         """ + "\n";
@@ -104,9 +105,12 @@ public static class DesktopIntegration
         File.WriteAllText(desktopPath, BuildDesktopEntry(binaryPath, iconPath));
 
         // Remove the pre-rename entry so stale launchers do not survive an update.
-        var legacyDesktop = Path.Combine(appsDir, "reims-mac.desktop");
-        if (File.Exists(legacyDesktop))
-            File.Delete(legacyDesktop);
+        foreach (var legacyName in new[] { "reims-console.desktop", "reims-mac.desktop" })
+        {
+            var legacyDesktop = Path.Combine(appsDir, legacyName);
+            if (File.Exists(legacyDesktop))
+                File.Delete(legacyDesktop);
+        }
 
         log?.Invoke($"桌面入口: {desktopPath}");
         return new DesktopInstallResult(shareDir, binaryPath, desktopPath, iconPath);
@@ -139,6 +143,7 @@ public static class DesktopIntegration
             TryDeleteDirectoryIfEmpty(shareDir, removed, failed);
         }
         TryDeleteFile(Path.Combine(appsDir, DesktopFileName), removed, failed);
+        TryDeleteFile(Path.Combine(appsDir, "reims-console.desktop"), removed, failed);
         TryDeleteFile(Path.Combine(appsDir, "reims-mac.desktop"), removed, failed);
         TryDeleteFile(Path.Combine(iconsDir, IconFileName), removed, failed);
         return new DesktopUninstallResult(removed, failed);

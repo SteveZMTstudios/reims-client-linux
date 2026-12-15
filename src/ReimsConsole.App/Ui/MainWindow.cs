@@ -35,7 +35,10 @@ public sealed class MainWindow
         _bridge = bridge;
         _selectedName = config.ActiveVm;
 
+        StartupTrace.Log("MainWindow Window.New");
         Window = Adw.ApplicationWindow.New(app);
+        Window.OnMap += (_, _) => StartupTrace.Log("window mapped");
+        Window.OnRealize += (_, _) => StartupTrace.Log("window realized");
         Window.Title = "Reims macOS 虚拟机控制台";
         Window.DefaultWidth = 980;
         Window.DefaultHeight = 680;
@@ -97,6 +100,7 @@ public sealed class MainWindow
 
         var sidebarPage = Adw.NavigationPage.New(sidebarToolbar, "虚拟机");
 
+        StartupTrace.Log("MainWindow detail ctor start");
         _detailView = new VmDetailView(
             Window,
             _config,
@@ -104,6 +108,7 @@ public sealed class MainWindow
             _bridge,
             ShowToast,
             () => RefreshVms(silent: false));
+        StartupTrace.Log("MainWindow detail ctor done");
         var contentPage = Adw.NavigationPage.New(_detailView.Widget, "详情");
 
         split.Sidebar = sidebarPage;
@@ -111,7 +116,9 @@ public sealed class MainWindow
         _toastOverlay.Child = split;
         Window.SetContent(_toastOverlay);
 
+        StartupTrace.Log("MainWindow refresh start");
         RefreshVms(silent: false);
+        StartupTrace.Log("MainWindow refresh launched");
         if (!ReimsVgpuInstaller.IsInstalled(_ctl.Binary, AppPaths.DetectReimsUtil(_ctl.Binary)))
             ShowToast("未检测到可用的 reims-ctl / reims-util；打开菜单「环境体检」可一键安装");
         GLib.Functions.TimeoutAdd(0, 2500, () =>
@@ -209,14 +216,18 @@ public sealed class MainWindow
             bool failed = false;
             try
             {
+                StartupTrace.Log("RefreshVms ListVms start");
                 vms = await _ctl.ListVmsAsync();
+                StartupTrace.Log($"RefreshVms ListVms done ({vms.Count})");
                 foreach (var vm in vms)
                     _config.EnsureVm(vm.Name);
                 sel = _selectedName;
                 if (string.IsNullOrEmpty(sel) || !vms.Any(v => v.Name == sel))
                     sel = vms.Count > 0 ? vms[0].Name : string.Empty;
                 if (!string.IsNullOrEmpty(sel))
+                    StartupTrace.Log("RefreshVms ShowVm start");
                     detail = await _ctl.ShowVmAsync(sel);
+                    StartupTrace.Log("RefreshVms ShowVm done");
             }
             catch (Exception ex)
             {

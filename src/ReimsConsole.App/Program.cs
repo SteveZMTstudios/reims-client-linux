@@ -6,6 +6,7 @@ using ReimsConsole.Core.Clipboard;
 using ReimsConsole.Core.Config;
 using ReimsConsole.Core.Vm;
 
+StartupTrace.Log("program start");
 int? portOverride = null;
 bool daemon = false;
 

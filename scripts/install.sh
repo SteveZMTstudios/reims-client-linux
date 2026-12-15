@@ -58,11 +58,11 @@ install -Dm644 "${REPO_ROOT}/desktop/reims-macos.svg" "${ICONS_DIR}/reims-macos.
 sed \
     -e "s|^Exec=.*|Exec=${BIN_DIR}/reims-console|" \
     -e "s|^Icon=.*|Icon=${ICONS_DIR}/reims-macos.svg|" \
-    "${REPO_ROOT}/desktop/reims-mac.desktop" > "${APPS_DIR}/reims-console.desktop"
-chmod 0644 "${APPS_DIR}/reims-console.desktop"
+    "${REPO_ROOT}/desktop/reims-mac.desktop" > "${APPS_DIR}/io.reims.Console.desktop"
+chmod 0644 "${APPS_DIR}/io.reims.Console.desktop"
 
 # 清理历史遗留的旧版桌面入口与脚本
-rm -f "${APPS_DIR}/reims-mac.desktop" "${BIN_DIR}/reims-mac" "${BIN_DIR}/reims-mac-settings"
+rm -f "${APPS_DIR}/reims-console.desktop" "${APPS_DIR}/reims-mac.desktop" "${BIN_DIR}/reims-mac" "${BIN_DIR}/reims-mac-settings"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${APPS_DIR}" >/dev/null 2>&1 || true
@@ -71,5 +71,5 @@ fi
 echo
 echo "安装完成："
 echo "  可执行文件: ${BIN_DIR}/reims-console (自包含，目标环境无需安装 .NET Runtime)"
-echo "  桌面入口:   ${APPS_DIR}/reims-console.desktop"
+echo "  桌面入口:   ${APPS_DIR}/io.reims.Console.desktop"
 echo "提示: 确保 ${BIN_DIR} 在 PATH 中，即可直接运行 reims-console 或从应用菜单打开。"

@@ -39,7 +39,7 @@ exec /usr/lib/reims-console/reims-console "$@"
 EOF
 chmod 0755 "${root}/usr/bin/reims-console"
 
-cat > "${root}/usr/share/applications/reims-console.desktop" <<'EOF'
+cat > "${root}/usr/share/applications/io.reims.Console.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Version=1.0
@@ -49,8 +49,9 @@ GenericName=Virtual Machine Console
 Comment=Manage macOS VMs, Host Bridge clipboard, and Guest Tools (reims-vgpu)
 Exec=reims-console
 Icon=reims-macos
+StartupWMClass=io.reims.Console
 Terminal=false
-StartupNotify=true
+StartupNotify=false
 Categories=System;Emulator;
 Keywords=macos;reims;vm;virtual;console;
 EOF
@@ -85,7 +86,7 @@ cp -a %{_sourcedir}/root/. %{buildroot}/
 %files
 /usr/bin/reims-console
 /usr/lib/reims-console
-/usr/share/applications/reims-console.desktop
+/usr/share/applications/io.reims.Console.desktop
 /usr/share/icons/hicolor/scalable/apps/reims-macos.svg
 /usr/share/licenses/reims-console/LICENSE
 /usr/share/licenses/reims-console/THIRD-PARTY-NOTICES

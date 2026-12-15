@@ -76,8 +76,9 @@ GenericName=Virtual Machine Console
 Comment=Manage macOS VMs, Host Bridge clipboard, and Guest Tools (reims-vgpu)
 Exec=reims-console
 Icon=reims-macos
+StartupWMClass=io.reims.Console
 Terminal=false
-StartupNotify=true
+StartupNotify=false
 Categories=System;Emulator;
 Keywords=macos;reims;vm;virtual;console;
 EOF

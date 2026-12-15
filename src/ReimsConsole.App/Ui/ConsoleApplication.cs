@@ -19,6 +19,7 @@ public sealed class ConsoleApplication
 
     public ConsoleApplication(int? portOverride = null)
     {
+        StartupTrace.Log("app ctor start");
         _portOverride = portOverride;
         Config = AppConfig.Load();
         Ctl = new ReimsCtlClient(Config.ResolvedReimsCtl());
@@ -27,27 +28,18 @@ public sealed class ConsoleApplication
         App = Adw.Application.New("io.reims.Console", Gio.ApplicationFlags.FlagsNone);
         App.OnActivate += (_, _) => OnActivate();
         App.OnShutdown += (_, _) => OnShutdown();
+        StartupTrace.Log("app ctor done");
     }
 
     private void OnActivate()
     {
+        StartupTrace.Log("activate start");
         if (Bridge is null)
         {
             try
             {
-                var vms = Ctl.ListVmsAsync().GetAwaiter().GetResult();
-                foreach (var vm in vms)
-                    Config.EnsureVm(vm.Name);
-                Config.Save();
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Initial VM discovery warning: {ex.Message}");
-            }
-
-            try
-            {
                 Clipboard.Start();
+            StartupTrace.Log("clipboard started");
             }
             catch (Exception ex)
             {
@@ -55,12 +47,20 @@ public sealed class ConsoleApplication
             }
 
             Bridge = new HostBridgeServer(Config, Clipboard, _portOverride ?? Config.BridgePort);
+            StartupTrace.Log("bridge created");
             Bridge.Start();
+            StartupTrace.Log($"bridge started port {Bridge.Port}");
             Console.WriteLine($"Host Bridge listening on 127.0.0.1:{Bridge.Port}");
         }
 
-        MainWin ??= new MainWindow(App, Config, Ctl, Bridge);
+        if (MainWin is null)
+        {
+            StartupTrace.Log("main window ctor start");
+            MainWin = new MainWindow(App, Config, Ctl, Bridge);
+            StartupTrace.Log("main window ctor done");
+        }
         MainWin.Present();
+        StartupTrace.Log("main window presented");
     }
 
     private void OnShutdown()

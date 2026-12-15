@@ -196,6 +196,20 @@ public sealed class ReimsCtlTests
     {
         Assert.Equal(["delete", "--yes", "mac-2"], ReimsCtlClient.BuildDeleteArgs("mac-2", keepFiles: false));
         Assert.Equal(["delete", "--yes", "mac-2", "--keep-files"], ReimsCtlClient.BuildDeleteArgs("mac-2", keepFiles: true));
+        Assert.Equal(
+            ["downloads", "delete", "--yes", "macOS-Sequoia-online-installer.dmg.part"],
+            ReimsCtlClient.BuildDeleteDownloadArgs("macOS-Sequoia-online-installer.dmg.part"));
+
+        // The console is non-interactive: every reims-ctl command that has a
+        // confirmation prompt must receive --yes. This list is the audit of the
+        // commands the console currently invokes.
+        var promptingCommands = new[]
+        {
+            ReimsCtlClient.BuildDeleteArgs("mac-2", keepFiles: false),
+            ReimsCtlClient.BuildDeleteArgs("mac-2", keepFiles: true),
+            ReimsCtlClient.BuildDeleteDownloadArgs("macOS-Sequoia-online-installer.dmg.part"),
+        };
+        Assert.All(promptingCommands, args => Assert.Contains("--yes", args));
 
         const string usbSample = """
              1. [ ] HAILUCK CO.,LTD USB KEYBOARD  [258a:000c]  keyboard
